@@ -1,0 +1,8 @@
+name: []const u8,
+start_x: i32,
+start_y: i32,
+size_x: i32,
+size_y: i32,
+zoom: f32,
+hint: [:0]const u8,
+objects: [][]const u8,
