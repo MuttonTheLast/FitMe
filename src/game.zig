@@ -3,17 +3,11 @@ const rl = @import("raylib");
 const common = @import("engine/common.zig");
 const resource_loader = @import("engine/resource_loader.zig");
 
-const TextureAtlas = @import("engine/TextureAtlas.zig");
-const Storage = @import("gameplay/Storage.zig");
+const Level = @import("gameplay/Level.zig");
+const LevelData = @import("gameplay/LevelData.zig");
 
 const allocator = std.heap.smp_allocator;
-const cam: rl.Camera2D = .{
-    .target = .{ .x = 0, .y = 0 },
-    .zoom = 0.4,
-    .offset = .{ .x = 0, .y = 0 },
-    .rotation = 0,
-};
-var storage: Storage = undefined;
+var level: Level = undefined;
 
 pub fn run(init: std.process.Init) !void {
     _ = init;
@@ -34,8 +28,8 @@ pub fn run(init: std.process.Init) !void {
     try resource_loader.loadAll();
     rl.setTargetFPS(60);
 
-    // load
-    storage = try .init(allocator, 10, 7);
+    level = try Level.loadFromPath(allocator, "assets/levels/02_tutorial.level.json");
+    defer level.unload();
 
     while (!rl.windowShouldClose()) {
         update(rl.getFrameTime());
@@ -44,7 +38,7 @@ pub fn run(init: std.process.Init) !void {
 }
 
 pub fn update(delta: f32) void {
-    _ = delta;
+    level.update(delta);
 }
 
 pub fn render() void {
@@ -53,10 +47,7 @@ pub fn render() void {
     rl.clearBackground(.dark_gray);
     if (rl.isKeyDown(.d)) {
         rl.drawTexture(common.texture_atlas.atlas.texture, 0, 0, .white);
-    } else {
-        rl.beginMode2D(cam);
-
-        storage.Draw(1, 1) catch {};
-        rl.endMode2D();
+        return;
     }
+    level.draw();
 }
