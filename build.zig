@@ -28,6 +28,11 @@ pub fn build(b: *std.Build) void {
     exe.root_module.addImport("raylib", raylib);
 
     b.installArtifact(exe);
+    b.installDirectory(.{
+        .source_dir = b.path("assets"),
+        .install_dir = .bin,
+        .install_subdir = "assets",
+    });
 
     const run_step = b.step("run", "Run the app");
 
