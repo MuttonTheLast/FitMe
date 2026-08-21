@@ -59,8 +59,8 @@ pub fn drawGridInViewPort(cam: rl.Camera2D) void {
 
 pub fn toGridPos(pos: rl.Vector2) rl.Vector2 {
     return .{
-        .x = @floor(pos.x / grid_size) * grid_size,
-        .y = @floor(pos.y / grid_size) * grid_size,
+        .x = @floor(pos.x / grid_size),
+        .y = @floor(pos.y / grid_size),
     };
 }
 
