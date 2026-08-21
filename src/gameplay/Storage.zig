@@ -2,6 +2,8 @@ const std = @import("std");
 const rl = @import("raylib");
 const Slot = @import("Slot.zig");
 const Object = @import("../engine/Object.zig");
+const ObjectTypes = @import("../engine/ObjectTypes.zig");
+const Rotation = Object.Rotation;
 const common = @import("../engine/common.zig");
 const grid = @import("../engine/grid.zig");
 
@@ -35,6 +37,10 @@ pub fn init(allocator: std.mem.Allocator, sizeX: i32, sizeY: i32) InitError!Self
     const slots = allocator.alloc(Slot, @intCast(sizeX * sizeY)) catch {
         return InitError.CreateSlots;
     };
+    for (slots, 0..) |slot, i| {
+        slots[i] = .{};
+        _ = slot;
+    }
     loadBodyTextures();
     return .{
         .allocator = allocator,
@@ -51,8 +57,19 @@ pub fn deinit(self: *Self) void {
 pub fn getPositionIndex(self: *Self, x: i32, y: i32) !usize {
     if (x < 0 or x > self.sizeX or y < 0 or y > self.sizeX)
         return error.OutOfBounds;
-    const index: usize = y * self.sizeX + x;
+    const index: usize = @intCast(y * self.sizeX + x);
+    if (index >= self.slots.len)
+        return error.OutOfBounds;
     return index;
+}
+pub fn indexToPosition(self: *Self, index: usize) !rl.Vector2 {
+    if (index >= self.slots.len) {
+        return error.OutOfBounds;
+    }
+    return .{
+        .x = @floatFromInt(@mod(index, @as(usize, @intCast(self.sizeX)))),
+        .y = @floatFromInt(@divFloor(index, @as(usize, @intCast(self.sizeX)))),
+    };
 }
 
 pub fn fits(self: *Self, object: Object, pos_x: i32, pos_y: i32, rotation: Object.Rotation) bool {
@@ -71,12 +88,78 @@ pub fn fits(self: *Self, object: Object, pos_x: i32, pos_y: i32, rotation: Objec
             return false;
         }
     }
+    return true;
+}
+
+pub fn putItem(self: *Self, object: Object, pos_x: i32, pos_y: i32, rotation: Object.Rotation) bool {
+    var object_width: i32 = 1;
+    var object_height: i32 = 1;
+    object.rotatedSize(rotation, &object_width, &object_height);
+
+    if (!self.fits(object, pos_x, pos_y, rotation)) {
+        return false;
+    }
+    var index = self.getPositionIndex(pos_x, pos_y) catch return false;
+
+    var parent: ?*Slot = null;
+
+    var x: i32 = 0;
+    var y: i32 = 0;
+    while (x < object_width and y < object_height) : ({
+        x += 1;
+        y += 1;
+    }) {
+        index = self.getPositionIndex(pos_x + x, pos_y + y) catch return false;
+        const slot: Slot = .{
+            .empty = false,
+            .rotation = rotation,
+            .itemType = ObjectTypes.getHash(object.name),
+            .prent = parent,
+        };
+        if (x == 0 and y == 0) {
+            parent = &self.slots[index];
+        }
+        self.slots[index] = slot;
+    }
+
+    return true;
 }
 
 pub fn Draw(self: *Self, posX: i32, posY: i32) !void {
     const pos = grid.gridToPos(posX, posY);
     const size = grid.gridToPos(self.sizeX, self.sizeY);
     const texture = common.texture_atlas.atlas.texture;
+    try drawBody(pos, size, texture);
+
+    for (self.slots, 0..) |slot, i| {
+        if (slot.empty or slot.prent != null)
+            continue;
+        const object = common.object_types.getObject(slot.itemType) orelse continue;
+        var rotated_x: i32 = 0;
+        var rotated_y: i32 = 0;
+        object.rotatedSize(slot.rotation, &rotated_x, &rotated_y);
+        const item_size = grid.gridToPos(rotated_x, rotated_y);
+        const t_rect = common.texture_atlas.getTextureBounds(object.texture_id.?) catch continue;
+        const item_pos = self.indexToPosition(i) catch continue;
+        const item_real_pos = grid.gridToPos(@intFromFloat(item_pos.x), @intFromFloat(item_pos.y));
+        const rot: f32 = if (slot.rotation == ._0) 0 else 270;
+        rl.drawTexturePro(
+            texture,
+            t_rect,
+            .{
+                .x = pos.x + grid.grid_size + item_real_pos.x,
+                .y = pos.y + grid.grid_size + item_real_pos.y,
+                .width = item_size.x,
+                .height = item_size.y,
+            },
+            .zero(),
+            rot,
+            .white,
+        );
+    }
+}
+
+fn drawBody(pos: rl.Vector2, size: rl.Vector2, texture: rl.Texture) !void {
     const grid_size = grid.grid_size;
 
     const v2_zero = rl.Vector2.zero();
@@ -146,8 +229,6 @@ pub fn Draw(self: *Self, posX: i32, posY: i32) !void {
         .height = size.y,
     };
     grid.drawGrid(tpos);
-
-    // sides
 }
 
 fn loadBodyTextures() void {
