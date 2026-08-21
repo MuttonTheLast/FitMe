@@ -1,0 +1,13 @@
+{
+    "name": "tutorial_1",
+    "start_x": 0,
+    "start_y": 0,
+    "size_x": 2,
+    "size_y": 2,
+    "zoom": 0.5,
+    "hint": "click to empty slots",
+    "objects": [
+        "spray",
+        "spray"
+    ]
+}
