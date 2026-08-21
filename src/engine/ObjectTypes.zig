@@ -42,6 +42,7 @@ pub fn addObjectFromPath(self: *Self, path: [:0]const u8) !void {
     defer object.deinit();
 
     const hash = TextureAtlas.getPathHash(object.value.texture.?);
+    object.value.name = try self._allocator.dupe(u8, object.value.name);
     object.value.texture = null;
     object.value.texture_id = self._texture_atlas.getIdFromHash(hash);
     return addObject(self, object.value);
@@ -52,7 +53,7 @@ pub fn getHash(path: []const u8) u32 {
     return XxHash32.hash(77777777, path);
 }
 
-pub fn getObject(self: Self, hash: i32) ?Object {
+pub fn getObject(self: Self, hash: u32) ?Object {
     return self._objects.get(hash);
 }
 
